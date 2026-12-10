@@ -182,6 +182,14 @@ options, and final review. When releases already exist, gitm8 suggests the next
 patch version. The notes step is a multiline Markdown editor. Nothing is
 published until the review step is confirmed.
 
+Maintainers can also release from a pull request. Add a label named
+`release:vX.Y.Z` (for example `release:v3.2.0`) to the PR. When that PR is
+merged, `.github/workflows/release-on-merge.yml` creates the matching tag and
+GitHub release at the merge commit, using GitHub-generated release notes. This
+requires no local `gh` session because the workflow uses the repository token.
+If the workflow is not present on the default branch when a PR merges, run it
+once from the Actions tab with the same tag.
+
 ### Themes and command palette
 
 Press `T` to preview every configured theme live. `enter` applies the selection
@@ -204,11 +212,17 @@ In the branch switcher (`b`):
 | Key | Action |
 | --- | --- |
 | `↑` / `↓` | Choose a branch |
-| `enter` | Switch to selected branch |
-| `W` | Switch to selected branch and bring current changes via stash/pop |
+| `enter` | Switch to selected branch; prompts to carry or stash local changes |
+| `W` | Switch to selected branch and bring current changes immediately |
 | `n` | Create a branch; current changes remain in the working tree |
 | `D` | Delete selected branch |
 | `esc` | Return to review |
+
+When the working tree has changes, `enter` asks what to do with them. Press
+`c` to carry them to the selected branch, `s` to stash them before switching,
+or `esc` to cancel. Carried changes follow you to the new branch; stashed
+changes stay in the stash stack for later. `W` remains a one-key shortcut for
+carrying changes immediately.
 
 Deleting prompts whether to remove the branch locally only (`l`) or locally and
 on the remote (`r`). Deletes are forced locally (`-D`) and stale remote-tracking

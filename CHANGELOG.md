@@ -4,6 +4,20 @@ All notable changes to `gitm8` are documented here.
 
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.0] - 2026-12-10
+
+### Added
+
+- Branch switching now prompts to carry local changes to the selected branch or
+  stash them before switching, with `c`, `s`, and `esc` actions.
+- A `release:vX.Y.Z` pull request label now triggers the
+  `release-on-merge.yml` workflow, which creates the tag and GitHub release at
+  the merge commit.
+
+### Changed
+
+- The existing `W` shortcut remains a one-key way to carry changes immediately.
+
 ## [3.1.0] - 2026-10-08
 
 ### Added

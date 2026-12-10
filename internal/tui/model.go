@@ -82,6 +82,7 @@ type Model struct {
 	searchReturn         string
 	searchYOffset        int
 	target               string
+	pendingBranch        string
 	mode                 string
 	helpReturn           string
 	helpInput            textinput.Model
