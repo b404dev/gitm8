@@ -31,27 +31,13 @@ func (r Runner) SwitchBranchOutput(ctx context.Context, name string) (string, er
 // SwitchBranchWithChangesOutput moves local changes to another branch by using
 // git stash before the switch and git stash pop after it.
 func (r Runner) SwitchBranchWithChangesOutput(ctx context.Context, name string) (string, error) {
-	if strings.TrimSpace(r.bestEffort(ctx, "status", "--porcelain", "-uall")) == "" {
-		return r.SwitchBranchOutput(ctx, name)
-	}
-
-	var outputs []string
-	stash, err := r.output(ctx, "stash", "push", "-u", "-m", "gitm8: carry changes to "+name)
+	outputs, stashed, err := r.switchBranchWithStash(ctx, name, "gitm8: carry changes to "+name)
 	if err != nil {
-		return stash, err
-	}
-	outputs = append(outputs, stash)
-
-	switched, err := r.SwitchBranchOutput(ctx, name)
-	if err != nil {
-		restore, restoreErr := r.output(ctx, "stash", "pop")
-		if restoreErr != nil {
-			return joinOutput(outputs...), fmt.Errorf("%w; also failed to restore stashed changes: %v", err, restoreErr)
-		}
-		outputs = append(outputs, restore)
 		return joinOutput(outputs...), err
 	}
-	outputs = append(outputs, switched)
+	if !stashed {
+		return joinOutput(outputs...), nil
+	}
 
 	popped, err := r.output(ctx, "stash", "pop")
 	outputs = append(outputs, popped)
@@ -60,6 +46,47 @@ func (r Runner) SwitchBranchWithChangesOutput(ctx context.Context, name string) 
 	}
 	outputs = append(outputs, "Switched to "+name+" with current changes")
 	return joinOutput(outputs...), nil
+}
+
+// SwitchBranchStashChangesOutput stashes local changes before switching. The
+// stash stays in the stack so it can be applied later on any branch.
+func (r Runner) SwitchBranchStashChangesOutput(ctx context.Context, name string) (string, error) {
+	outputs, stashed, err := r.switchBranchWithStash(ctx, name, "gitm8: stash before switching to "+name)
+	if err != nil {
+		return joinOutput(outputs...), err
+	}
+	if stashed {
+		outputs = append(outputs, "Switched to "+name+" and stashed current changes")
+	}
+	return joinOutput(outputs...), nil
+}
+
+// switchBranchWithStash saves local changes, switches branches, and restores
+// the changes if the switch fails. It reports whether a stash was created.
+func (r Runner) switchBranchWithStash(ctx context.Context, name, message string) ([]string, bool, error) {
+	if strings.TrimSpace(r.bestEffort(ctx, "status", "--porcelain", "-uall")) == "" {
+		out, err := r.SwitchBranchOutput(ctx, name)
+		return []string{out}, false, err
+	}
+
+	var outputs []string
+	stash, err := r.output(ctx, "stash", "push", "-u", "-m", message)
+	if err != nil {
+		return []string{stash}, false, err
+	}
+	outputs = append(outputs, stash)
+
+	switched, err := r.SwitchBranchOutput(ctx, name)
+	if err != nil {
+		restore, restoreErr := r.output(ctx, "stash", "pop")
+		if restoreErr != nil {
+			return outputs, true, fmt.Errorf("%w; also failed to restore stashed changes: %v", err, restoreErr)
+		}
+		outputs = append(outputs, restore)
+		return outputs, true, err
+	}
+	outputs = append(outputs, switched)
+	return outputs, true, nil
 }
 
 // Delete

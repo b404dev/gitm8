@@ -299,6 +299,88 @@ func TestStashCommandsListAndPreviewStash(t *testing.T) {
 	}
 }
 
+func TestSwitchBranchWithChangesCarriesDirtyFile(t *testing.T) {
+	ctx := context.Background()
+	dir := initTestRepo(t)
+	runTestGit(t, dir, "switch", "-q", "-c", "feature")
+	runTestGit(t, dir, "switch", "-q", "main")
+	if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte("carried\n"), 0o644); err != nil {
+		t.Fatalf("write dirty file: %v", err)
+	}
+
+	out, err := NewRunner(dir).SwitchBranchWithChangesOutput(ctx, "feature")
+	if err != nil {
+		t.Fatalf("SwitchBranchWithChangesOutput() error = %v\n%s", err, out)
+	}
+	if branch := strings.TrimSpace(runTestGit(t, dir, "branch", "--show-current")); branch != "feature" {
+		t.Fatalf("branch = %q, want feature", branch)
+	}
+	content, err := os.ReadFile(filepath.Join(dir, "file.txt"))
+	if err != nil {
+		t.Fatalf("read carried file: %v", err)
+	}
+	if string(content) != "carried\n" {
+		t.Fatalf("file content = %q, want carried", content)
+	}
+	if stashes := strings.TrimSpace(runTestGit(t, dir, "stash", "list")); stashes != "" {
+		t.Fatalf("stash list = %q, want empty after carrying changes", stashes)
+	}
+}
+
+func TestSwitchBranchStashChangesKeepsStash(t *testing.T) {
+	ctx := context.Background()
+	dir := initTestRepo(t)
+	runTestGit(t, dir, "switch", "-q", "-c", "feature")
+	runTestGit(t, dir, "switch", "-q", "main")
+	if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte("stashed\n"), 0o644); err != nil {
+		t.Fatalf("write dirty file: %v", err)
+	}
+
+	out, err := NewRunner(dir).SwitchBranchStashChangesOutput(ctx, "feature")
+	if err != nil {
+		t.Fatalf("SwitchBranchStashChangesOutput() error = %v\n%s", err, out)
+	}
+	if branch := strings.TrimSpace(runTestGit(t, dir, "branch", "--show-current")); branch != "feature" {
+		t.Fatalf("branch = %q, want feature", branch)
+	}
+	if status := strings.TrimSpace(runTestGit(t, dir, "status", "--porcelain")); status != "" {
+		t.Fatalf("status = %q, want clean worktree", status)
+	}
+	stashes := runTestGit(t, dir, "stash", "list")
+	if !strings.Contains(stashes, "gitm8: stash before switching to feature") {
+		t.Fatalf("stash list = %q, want gitm8 stash message", stashes)
+	}
+	stashed := runTestGit(t, dir, "show", "stash@{0}:file.txt")
+	if !strings.Contains(stashed, "stashed") {
+		t.Fatalf("stash content = %q, want dirty file preserved", stashed)
+	}
+}
+
+func TestSwitchBranchStashRestoresChangesWhenSwitchFails(t *testing.T) {
+	ctx := context.Background()
+	dir := initTestRepo(t)
+	if err := os.WriteFile(filepath.Join(dir, "file.txt"), []byte("dirty\n"), 0o644); err != nil {
+		t.Fatalf("write dirty file: %v", err)
+	}
+
+	if _, err := NewRunner(dir).SwitchBranchStashChangesOutput(ctx, "does-not-exist"); err == nil {
+		t.Fatal("SwitchBranchStashChangesOutput() error = nil, want failure")
+	}
+	if branch := strings.TrimSpace(runTestGit(t, dir, "branch", "--show-current")); branch != "main" {
+		t.Fatalf("branch = %q, want main", branch)
+	}
+	content, err := os.ReadFile(filepath.Join(dir, "file.txt"))
+	if err != nil {
+		t.Fatalf("read restored file: %v", err)
+	}
+	if string(content) != "dirty\n" {
+		t.Fatalf("file content = %q, want dirty changes restored", content)
+	}
+	if stashes := strings.TrimSpace(runTestGit(t, dir, "stash", "list")); stashes != "" {
+		t.Fatalf("stash list = %q, want stash restored and popped", stashes)
+	}
+}
+
 func TestConflictFilesListsUnmergedFiles(t *testing.T) {
 	ctx := context.Background()
 	dir := initTestRepo(t)

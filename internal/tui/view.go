@@ -101,6 +101,9 @@ func (m Model) header() string {
 	if m.mode == "delete-branch" {
 		parts = append(parts, commitBoxStyle(m.width).Render(titleStyle.Render("Delete branch")+"\n"+m.notice+"\n"+mutedStyle.Render("l: local  r: local + remote  esc: cancel")))
 	}
+	if m.mode == "switch-branch-changes" {
+		parts = append(parts, commitBoxStyle(m.width).Render(titleStyle.Render("Uncommitted changes")+"\n"+m.notice+"\n"+mutedStyle.Render("c: carry changes  s: stash changes  esc: cancel")))
+	}
 	if m.mode == "discard-file" {
 		parts = append(parts, commitBoxStyle(m.width).Render(titleStyle.Render("Discard file changes")+"\n"+m.notice+"\n"+mutedStyle.Render("y: discard  n/esc: cancel")))
 	}
@@ -393,7 +396,7 @@ func (m Model) viewerContext() string {
 			return "1 changed file"
 		}
 		return fmt.Sprintf("%d changed files", len(m.files))
-	case "branches", "rebase":
+	case "branches", "rebase", "switch-branch-changes":
 		return fmt.Sprintf("%d branches", len(m.branches))
 	case "conflicts":
 		return fmt.Sprintf("%d unresolved", len(m.conflicts))
@@ -709,6 +712,14 @@ func (m Model) footerRows() []string {
 				keyStyle.Render("[esc]") + " cancel",
 			}, "  "),
 		}
+	case "switch-branch-changes":
+		return []string{
+			strings.Join([]string{
+				keyStyle.Render("[c]") + " carry changes",
+				keyStyle.Render("[s]") + " stash changes",
+				keyStyle.Render("[esc]") + " cancel",
+			}, "  "),
+		}
 	case "discard-file":
 		return []string{
 			strings.Join([]string{
@@ -818,6 +829,8 @@ func viewerTitle(mode string) string {
 		return "Create Branch"
 	case "delete-branch":
 		return "Delete Branch"
+	case "switch-branch-changes":
+		return "Switch Branch"
 	case "discard-file":
 		return "Discard File"
 	case "force-push":
@@ -935,7 +948,8 @@ func branchesView(branches []string, cursor int, offset int, visibleRows int) st
 		return "No branches found.\n"
 	}
 	var b strings.Builder
-	b.WriteString("Select a branch with ↑/↓, enter to switch, W to switch with changes, n to create, D to delete, or esc to return.\n\n")
+	b.WriteString("Select a branch with ↑/↓, enter to switch, W to switch with changes, n to create, D to delete, or esc to return.\n")
+	b.WriteString("Local changes prompt you to carry them or stash them before switching.\n\n")
 	end := min(len(branches), offset+visibleRows)
 	for i := offset; i < end; i++ {
 		pointer := "  "

@@ -158,6 +158,9 @@ func (m Model) updateFocusedMode(msg tea.KeyMsg) (tea.Model, tea.Cmd, bool) {
 	case "delete-branch":
 		next, cmd := m.updateDeleteBranch(msg)
 		return next, cmd, true
+	case "switch-branch-changes":
+		next, cmd := m.updateBranchSwitchChanges(msg)
+		return next, cmd, true
 	case "discard-file":
 		next, cmd := m.updateDiscardFile(msg)
 		return next, cmd, true
@@ -900,6 +903,16 @@ func (m Model) updateBranches(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m.withNotice("No branches found"), nil
 		}
 		branch := m.branches[m.branchCursor]
+		if branch == m.info.Branch {
+			return m.withNotice("Already on " + branch), nil
+		}
+		if len(m.files) > 0 {
+			m.pendingBranch = branch
+			m.mode = "switch-branch-changes"
+			m.notice = "Carry your changes to " + branch + " or stash them first?"
+			m.err = nil
+			return m, nil
+		}
 		m.mode = "review"
 		return m.action("Switched to "+branch, true, func(ctx context.Context) (string, error) {
 			return m.runner.SwitchBranchOutput(ctx, branch)
@@ -912,6 +925,37 @@ func (m Model) updateBranches(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.mode = "review"
 		return m.action("Switched to "+branch+" with changes", true, func(ctx context.Context) (string, error) {
 			return m.runner.SwitchBranchWithChangesOutput(ctx, branch)
+		})
+	}
+	return m, nil
+}
+
+// Branch Switch Prompt Keys
+
+// updateBranchSwitchChanges asks how to handle local changes before switching.
+func (m Model) updateBranchSwitchChanges(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	branch := m.pendingBranch
+	if strings.TrimSpace(branch) == "" {
+		m.mode = "branches"
+		return m.withNotice("No branch selected"), nil
+	}
+
+	switch msg.String() {
+	case "esc", "n":
+		m.mode = "branches"
+		m.pendingBranch = ""
+		return m.withNotice("Branch switch cancelled"), nil
+	case "c":
+		m.mode = "review"
+		m.pendingBranch = ""
+		return m.action("Switched to "+branch+" with changes", true, func(ctx context.Context) (string, error) {
+			return m.runner.SwitchBranchWithChangesOutput(ctx, branch)
+		})
+	case "s":
+		m.mode = "review"
+		m.pendingBranch = ""
+		return m.action("Stashed changes and switched to "+branch, true, func(ctx context.Context) (string, error) {
+			return m.runner.SwitchBranchStashChangesOutput(ctx, branch)
 		})
 	}
 	return m, nil
